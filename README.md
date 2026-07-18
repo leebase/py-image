@@ -63,6 +63,36 @@ The claim is narrower: **given a broken LLM artifact and a clear goal, disciplin
 
 ---
 
+## Independent review and revisions
+
+The initial rewrite was independently audited on 2026-07-18 against the supplied
+format description and two primary Marlin sources:
+
+- Marlin's official [Boot and Status screens documentation](https://marlinfw.org/docs/configuration/boot_status_screen.html)
+- Marlin's official [Bitmap to C/C++ Converter](https://marlinfw.org/tools/u8glib/converter.html)
+
+The source check confirmed that Marlin bitmap width is configurable with
+`CUSTOM_BOOTSCREEN_BMPWIDTH`, so the converter correctly supports arbitrary
+numbers of byte groups instead of hard-coding 11. The supplied 11-group example
+is 88 encoded pixels wide.
+
+The audit found and fixed:
+
+| Finding | Before | Revision |
+|---------|--------|----------|
+| Malformed input was silently accepted | Extra bits, missing commas, missing `B` prefixes, and suffix garbage could be discarded while still producing a BMP | Require comma-separated `B` groups and report the exact bad line/group |
+| Output did not exactly match the supplied text contract | The final byte group had no trailing comma | Terminate every emitted group and row with `,\n` |
+| Invalid library input looked successful | A zero-width row encoded as a blank line; values other than 0/1 were coerced by truthiness | Reject zero-width, ragged, and non-binary pixel rows with `ConversionError` |
+| Repository checks were not all green | `black --check` failed on three files | Reformatted the codebase; Black and Ruff now pass |
+| Coverage missed the real example | Only small synthetic fixtures were tested | Added the exact 11-group line and malformed-input regression cases |
+
+Final verification: 37 tests pass, Black and Ruff pass, the wheel builds, and a
+real CLI smoke test round-trips the supplied line byte-for-byte through an 88×1
+monochrome BMP. The detailed audit is in
+[`code-reviews/review-2026-07-18.md`](code-reviews/review-2026-07-18.md).
+
+---
+
 ## Install & use
 
 ```bash
@@ -83,7 +113,7 @@ Format is **auto-detected** from content (`BM` magic → BMP, otherwise Marlin s
 
 ```text
 B11110000,B00001111,
-B00000000,B11111111
+B00000000,B11111111,
 ```
 
 - One image row per line  
@@ -94,9 +124,9 @@ B00000000,B11111111
 ### Proof on your machine
 
 ```bash
-pytest -v    # expect 28 passed
+pytest -v    # expect 37 passed
 
-printf 'B11110000,B00001111,\nB00000000,B11111111\n' > splash.bin
+printf 'B11110000,B00001111,\nB00000000,B11111111,\n' > splash.bin
 py-image splash.bin splash.bmp
 py-image splash.bmp splash2.bin
 # splash2.bin is pixel-identical to splash.bin

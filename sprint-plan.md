@@ -26,7 +26,7 @@
 | S1-B1 | Runtime dep Pillow in pyproject | ✅ Done | NumPy dev-only |
 | S1-B2 | Port/fix conversion core | ✅ Done | `src/py_image/convert.py` |
 | S1-B3 | CLI with correct I/O | ✅ Done | existence-aware one-arg |
-| S1-B4 | Tests + original-bug docs | ✅ Done | 28 passed |
+| S1-B4 | Tests + original-bug docs | ✅ Done | Expanded to 37 passed after audit |
 | S1-B5 | Smoke + README | ✅ Done | Test-as-Lee |
 
 ### Definition of Done
@@ -39,12 +39,33 @@
 
 ---
 
-## Sprint 2 — (optional next)
+## Sprint 2 — Independent Review + Parser Hardening
+
+| Attribute | Value |
+|-----------|-------|
+| **Focus** | Audit the MVP against the supplied format contract |
+| **Status** | ✅ Complete |
+| **Started** | 2026-07-18 |
+| **Finished** | 2026-07-18 |
+
+### Tasks
+
+| ID | Task | Status | Notes |
+|----|------|--------|-------|
+| S2-1 | Verify Marlin context with primary sources | ✅ Done | Official docs + converter |
+| S2-2 | Audit parser and serializer edge cases | ✅ Done | Silent truncation and delimiter bugs found |
+| S2-3 | Harden validation and exact output | ✅ Done | Line/group errors; all groups end in comma |
+| S2-4 | Add supplied example + regression tests | ✅ Done | 37 tests pass |
+| S2-5 | Full checks, wheel build, Test-as-Lee | ✅ Done | All pass |
+
+---
+
+## Later (optional)
 
 | Idea | Notes |
 |------|-------|
 | Real Marlin bootscreen fixtures | Capture from a printer config |
-| Stricter validation / width hints | Common LCD sizes 128×64 etc. |
+| Explicit width hint | Recover widths not divisible by 8 when metadata is available |
 | Package publish polish | classifiers, optional alias `marlinsplash` |
 
 ---

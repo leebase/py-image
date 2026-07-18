@@ -11,10 +11,7 @@ import pytest
 from py_image.cli import main, resolve_paths
 from py_image.convert import parse_binary_splash
 
-SAMPLE_BINARY = (
-    "B11110000,B00001111,\n"
-    "B00000000,B11111111\n"
-)
+SAMPLE_BINARY = "B11110000,B00001111,\n" "B00000000,B11111111\n"
 
 
 def test_resolve_zero_args():
