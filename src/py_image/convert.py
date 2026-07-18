@@ -17,7 +17,7 @@ from typing import Literal
 
 from PIL import Image
 
-# B followed by 1–8 bits (partial last group allowed on input)
+# B followed by 1–8 bits (a partial final group is supported by the library)
 _B_GROUP = re.compile(r"B([01]{1,8})", re.IGNORECASE)
 
 FormatName = Literal["bmp", "binary"]
@@ -37,8 +37,10 @@ def detect_format(data: bytes) -> FormatName:
 def parse_binary_splash(data: bytes) -> list[list[int]]:
     """Parse Marlin splash ASCII into a 2D list of 0/1 pixels (row-major).
 
-    Accepts ``B`` groups, commas, whitespace, and optional trailing commas.
-    Raises :class:`ConversionError` on empty or ragged input.
+    Accepts comma-separated ``B`` groups, whitespace, and optional trailing
+    commas. Groups contain exactly 8 bits, except that the final group may be
+    partial to support :func:`pixels_to_binary` with ``pad_to_byte=False``.
+    Raises :class:`ConversionError` on malformed, empty, or ragged input.
     """
     if not data:
         raise ConversionError("Empty input: expected Marlin splash binary text")
@@ -55,17 +57,32 @@ def parse_binary_splash(data: bytes) -> list[list[int]]:
         line = raw_line.strip()
         if not line:
             continue
-        groups = _B_GROUP.findall(line)
-        if not groups:
-            # Fallback: strip to 0/1 only (tolerates missing B prefixes)
-            bits = [c for c in line if c in "01"]
-            if not bits:
+        if line.endswith(","):
+            line = line[:-1].rstrip()
+
+        tokens = [token.strip() for token in line.split(",")]
+        if not tokens or any(not token for token in tokens):
+            raise ConversionError(
+                f"Line {lineno}: expected comma-separated Bxxxxxxxx groups"
+            )
+
+        groups: list[str] = []
+        for groupno, token in enumerate(tokens, start=1):
+            match = _B_GROUP.fullmatch(token)
+            if match is None:
                 raise ConversionError(
-                    f"Line {lineno}: no pixel bits found (expected Bxxxxxxxx groups)"
+                    f"Line {lineno}, group {groupno}: expected B followed by "
+                    "1-8 binary digits"
                 )
-            row = [int(b) for b in bits]
-        else:
-            row = [int(b) for g in groups for b in g]
+            group = match.group(1)
+            if len(group) != 8 and groupno != len(tokens):
+                raise ConversionError(
+                    f"Line {lineno}, group {groupno}: only the final group "
+                    "may contain fewer than 8 bits"
+                )
+            groups.append(group)
+
+        row = [int(bit) for group in groups for bit in group]
         rows.append(row)
 
     if not rows:
@@ -95,23 +112,30 @@ def pixels_to_binary(rows: list[list[int]], *, pad_to_byte: bool = True) -> str:
         raise ConversionError("Cannot encode empty image")
 
     width = len(rows[0])
+    if width == 0:
+        raise ConversionError("Cannot encode an image with zero width")
+
     lines: list[str] = []
-    for row in rows:
+    for rowno, row in enumerate(rows, start=1):
         if len(row) != width:
-            raise ConversionError("Ragged pixel rows")
+            raise ConversionError(
+                f"Ragged pixel rows: row 1 has width {width}, "
+                f"row {rowno} has width {len(row)}"
+            )
+        for column, pixel in enumerate(row, start=1):
+            if pixel not in (0, 1):
+                raise ConversionError(
+                    f"Row {rowno}, column {column}: expected pixel value 0 or 1"
+                )
         bits = [("1" if p else "0") for p in row]
         if pad_to_byte:
             rem = len(bits) % 8
             if rem:
                 bits.extend("0" * (8 - rem))
-        groups = [
-            f"B{''.join(bits[i : i + 8])}" for i in range(0, len(bits), 8)
-        ]
-        lines.append(",".join(groups))
+        groups = [f"B{''.join(bits[i : i + 8])}" for i in range(0, len(bits), 8)]
+        lines.append(",".join(groups) + ",")
 
-    # Trailing comma on all but last line — common Marlin array paste style
-    body = ",\n".join(lines)
-    return body + "\n"
+    return "\n".join(lines) + "\n"
 
 
 def binary_to_bmp(binary_data: bytes) -> bytes:

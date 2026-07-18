@@ -56,7 +56,7 @@ Deliver a correct, installable CLI that round-trips Marlin splash binary and BMP
 
 ### Phase 1 — Core Port (MVP)
 
-**Status**: NEXT / ACTIVE after bootstrap
+**Status**: COMPLETE
 
 **Goal**: Working CLI with reference-equivalent conversion and basic tests.
 
@@ -74,6 +74,8 @@ Deliver a correct, installable CLI that round-trips Marlin splash binary and BMP
 ---
 
 ### Phase 2 — Hardening
+
+**Status**: CORE HARDENING COMPLETE; optional width metadata remains
 
 **Goal**: Robust edge-case handling and maintainable package structure.
 
@@ -161,9 +163,9 @@ Planning / memory:
 
 ## Current Status
 
-**Phase**: Phase 0 complete → Phase 1 (Core Port)
+**Phase**: Phase 2 hardening complete
 **Mode**: 2 (Collaborative)
-**Next Milestone**: Working conversion module + CLI + tests from `original-code.txt`
+**Next Milestone**: Optional real-world Marlin fixture or package release polish
 
 ---
 

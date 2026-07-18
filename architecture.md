@@ -91,9 +91,23 @@ original-code.txt           # flawed specimen (not imported)
 
 ### 2026-07-18 — Structured parse of `B` groups
 
-**Decision:** Prefer regex `B([01]{1,8})` per line; fallback to raw `0`/`1` stripping if no groups.
+**Decision:** Parse only comma-separated `B` groups. Every non-final group must
+contain exactly 8 bits; the final group may contain 1–8 bits for the library's
+documented `pad_to_byte=False` mode. Emit a trailing comma after every group.
 
-**Rationale:** Validates shape; still tolerant of minor formatting noise.
+**Rationale:** The supplied contract uses `Bxxxxxxxx,` groups, and permissive
+regex searching silently discarded malformed data. Exact token validation
+prevents a corrupt BMP from looking like a successful conversion. Marlin's
+official documentation also exposes `CUSTOM_BOOTSCREEN_BMPWIDTH`, so group count
+must remain variable rather than being fixed at 11.
+
+**Alternatives rejected:** Raw `0`/`1` stripping and unanchored regex matching
+were rejected because both turn typos into undetected pixel changes. Enforcing
+exactly 11 groups was rejected because Marlin supports configurable widths.
+
+**Consequences:** Malformed lines now fail with a line/group-specific
+`ConversionError`. Optional whitespace, blank lines, lowercase `b`, optional
+input trailing commas, and a partial final group remain accepted.
 
 ---
 

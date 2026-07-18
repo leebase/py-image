@@ -6,6 +6,39 @@
 
 ---
 
+## 2026-07-18 — Independent audit and format hardening
+
+### What Was Built
+
+Audited the MVP against the supplied `Bxxxxxxxx,` contract and official Marlin
+bootscreen documentation/converter. Replaced permissive regex searching with
+line/group validation, made every emitted group comma-terminated, rejected
+zero-width and non-binary pixel rows, and added the exact supplied 11-group
+fixture plus malformed-input regressions.
+
+### Why It Matters
+
+The previous implementation passed its happy-path tests but silently discarded
+several classes of malformed input. The converter now fails clearly instead of
+producing a plausible but corrupted BMP, and its emitted text exactly follows
+the supplied row terminator contract.
+
+### How to Verify
+
+```bash
+source .venv/bin/activate
+pytest -v                         # 37 passed
+black --check src/ tests/         # pass
+ruff check src/ tests/            # pass
+python -m pip wheel . --no-deps   # wheel builds
+```
+
+The full finding record is `code-reviews/review-2026-07-18.md`. Test-as-Lee also
+proved file, redirect, pipe, malformed/empty error, and exact 11-group round-trip
+paths through the installed `py-image` entry point.
+
+---
+
 ## 2026-07-18 — Fixed LLM demo; working converter with proof
 
 ### What Was Built
