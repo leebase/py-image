@@ -1,0 +1,6 @@
+"""Allow ``python -m py_image``."""
+
+from py_image.cli import main
+
+if __name__ == "__main__":
+    raise SystemExit(main())

@@ -1,0 +1,132 @@
+import sys
+import os
+from PIL import Image
+import numpy as np
+from io import BytesIO
+
+# USAGE:
+# ./marlinsplash.py input.bin output.bmp
+# ./marlinsplash.py input.bmp output.bin
+# ./marlinsplash.py input.bin > output.bmp
+# ./marlinsplash.py input.bmp > output.bin
+# cat input.bin | ./marlinsplash.py output.bmp
+# cat input.bmp | ./marlinsplash.py output.bin
+# cat input.bin | ./marlinsplash.py > output.bmp
+# cat input.bmp | ./marlinsplash.py > output.bin
+
+def process_input(input_source):
+    """ Read input data from stdin or file. """
+    if input_source == sys.stdin:
+        return sys.stdin.buffer.read()  # Read raw byte data from stdin
+    elif os.path.exists(input_source):
+        with open(input_source, 'rb') as f:
+            return f.read()  # Return byte data for both BMP and binary files
+    return b""  # Return empty string if invalid
+
+def is_bmp(data):
+    """ Check if the input is BMP by checking its header. """
+    return data[:2] == b'BM'
+
+def binary_to_bmp(binary_data):
+    """ Convert binary ASCII art to BMP. """
+    # Only keep '0', '1' and newlines, removing commas and Bs
+    clean_data = ''.join([char for char in binary_data.decode('utf-8') if char in '01\n'])
+
+    # Split by newline to get rows of pixels
+    lines = clean_data.splitlines()
+
+    # Get width (first line) and height (count of lines)
+    width = len(lines[0])
+    height = len(lines)
+
+    # Convert each row to an array of pixels
+    pixels = np.array([[int(bit) for bit in row] for row in lines], dtype=np.uint8)
+
+    # Create an image and save to a BytesIO object
+    image = Image.fromarray(pixels * 255)  # 0 = black, 1 = white
+    bmp_buffer = BytesIO()
+    image.save(bmp_buffer, format="BMP")
+
+    return bmp_buffer.getvalue()
+
+def bmp_to_binary(bmp_data):
+    """ Convert BMP to binary ASCII art. """
+    # Load the BMP image
+    image = Image.open(BytesIO(bmp_data)).convert('1')  # Convert to 1-bit monochrome
+
+    # Get image data
+    pixels = np.array(image)
+
+    # Create binary representation with 'B' and ',' for each 8 pixels
+    binary_data = ''
+    for idx, row in enumerate(pixels):
+        binary_row = ''.join(f'{pixel:01b}' for pixel in row)  # 1 bit per pixel
+
+        # Group 8 bits into blocks (each block is a sequence of 8 pixels)
+        line = ','.join([f'B{binary_row[i:i+8]}' for i in range(0, len(binary_row), 8)])
+
+        # If it's not the last line, add a comma after the line
+        if idx < len(pixels) - 1:
+            binary_data += line + ',\n'
+        else:
+            binary_data += line + '\n'  # No comma for the last line
+
+    return binary_data
+
+def save_output(output_data, output_file, is_binary=False):
+    """ Save output to file or stdout. """
+    if is_binary:
+        # Write binary BMP data to file or stdout
+        if output_file:
+            with open(output_file, 'wb') as f:
+                f.write(output_data)
+        else:
+            sys.stdout.buffer.write(output_data)  # Output BMP as binary to stdout
+    else:
+        # Write text-based ASCII art to file or stdout
+        if output_file:
+            with open(output_file, 'w') as f:
+                f.write(output_data)
+        else:
+            sys.stdout.write(output_data)  # Output ASCII art to stdout
+
+def main():
+    """ Main function to read input, process, and output the result. """
+
+    # Argument handling for stdin and files
+    if len(sys.argv) > 3:
+        sys.stderr.write("Error: Too many arguments. Expected either one input (stdin or file) and one output file.\n")
+        sys.exit(1)
+
+    input_source = sys.stdin  # Default input source is stdin
+    output_file = None
+
+    # Check if stdin is provided and also if there are file arguments
+    if len(sys.argv) == 2:
+        # If only 1 argument is given, it's the output file from stdin
+        output_file = sys.argv[1]
+    elif len(sys.argv) == 3:
+        # If stdin is provided and two filenames, it's invalid
+        if sys.stdin.isatty():
+            input_source = sys.argv[1]
+            output_file = sys.argv[2]
+        else:
+            sys.stderr.write("Error: Too many arguments. Input comes from stdin, but two filenames were provided.\n")
+            sys.exit(1)
+
+    # Read the input
+    input_data = process_input(input_source)
+
+    # Check if the input is BMP (binary data)
+    if is_bmp(input_data):
+        # Convert BMP to binary ASCII art
+        binary_data = bmp_to_binary(input_data)
+        save_output(binary_data, output_file, is_binary=False)
+
+    # Otherwise, treat it as binary ASCII art and convert to BMP
+    else:
+        bmp_data = binary_to_bmp(input_data)
+        save_output(bmp_data, output_file, is_binary=True)
+
+if __name__ == '__main__':
+    main()
